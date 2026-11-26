@@ -3,8 +3,8 @@
   "tone": "dark",
   "vignette": 0.2,
   "grain": 0.012,
-  "autoplay": 48,
-  "autoplayMs": 4200,
+  "autoplay": 112,
+  "autoplayMs": 4800,
   "endTone": "dark",
   "chapters": [
     {
@@ -14,7 +14,7 @@
     },
     {
       "dir": "ch2/",
-      "vh": 2.6,
+      "vh": 1.8,
       "crisp": 0.2
     },
     {
@@ -39,5 +39,5 @@
     }
   ],
   "handoff": true,
-  "holdVh": 40
+  "holdVh": 24
 }

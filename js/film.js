@@ -588,6 +588,9 @@ export async function mountFilm(root, primary = true) {
      last frame, so the first wheel notch continues the film from there. */
   const AUTO = Math.min(n - 1, film.autoplay || 0);
   const AUTO_MS = film.autoplayMs || 4200;
+  /* the opening's frame for a moment of its clock: an ease-out (27.11, the review: the closed cover and the blank
+     page held the first seconds; now they pass quickly and the clock slows as the colour comes into the drawing) */
+  const autoAt = (t) => AUTO * (1 - Math.pow(1 - t, 1.6));
   /* film.json "start": the scroll timeline begins at that frame and the ones
      before it are never shown (a film whose first frames are empty or still
      settling opens where its subject stands). */
@@ -644,10 +647,12 @@ export async function mountFilm(root, primary = true) {
     return {
       el,
       ch: (parseInt(el.dataset.ch, 10) || 1) - 1,
-      a: g(el.dataset.in),
-      b: g(el.dataset.out),
+      /* data-in-tall / data-out-tall: a phone's own window where its camera differs (27.11: 03 over the mehterbaşı's face) */
+      a: g(aspect === "9x16" && el.dataset.inTall ? el.dataset.inTall : el.dataset.in),
+      b: g(aspect === "9x16" && el.dataset.outTall ? el.dataset.outTall : el.dataset.out),
       lines: [...el.querySelectorAll(".film__line > span")],
-      rest: [...el.querySelectorAll(".film__label, .film__lead")],
+      rest: [...el.querySelectorAll(".film__label, .film__lead, .film__halo")],
+      v: 0,   /* 0 gone .. 1 fully in: eased on the clock, not on the scroll (27.11) */
     };
   });
   /* where a chapter link lands: the moment the chapter's first headline is
@@ -1014,13 +1019,13 @@ export async function mountFilm(root, primary = true) {
     /* ...and it runs only while its next frame is here: a frame still on the way holds the opening still
        for a moment (sharp) instead of showing the atlas in its place */
     if (AUTO && introT0 && autoP < 1) {
-      const nextF = Math.min(AUTO, Math.floor(autoP * AUTO) + 2);
+      const nextF = Math.min(AUTO, Math.floor(autoAt(autoP)) + 2);
       if (store.blobs[nextF]) introClock += Math.min(50, rawDt * 1000);
       autoP = Math.min(1, introClock / AUTO_MS);
     } else if (!AUTO) autoP = 1;
     let target = frameAt(p * totalVh + vh0);
     const onAuto = autoP < 1 && scrollY - top < 2;
-    if (onAuto) target = autoP * AUTO;
+    if (onAuto) target = autoAt(autoP);
     /* At rest, on a whole frame: a playhead standing between two frames shows both at once, and on a fast
        move (the slate pulled away, the whip to the lens) that is a double image. Once the scroll has held
        still for a moment the playhead eases on to the nearest frame — half a frame at most. */
@@ -1197,8 +1202,13 @@ export async function mountFilm(root, primary = true) {
     if (!introT0 && !curtain) { introT0 = now; root.classList.add("is-live"); }
     introP = introT0 ? Math.min(1, (now - introT0) / INTRO_MS) : 0;
 
-    /* headlines: a strict sequence — a beat leaves completely before the next
-       one starts, so two headlines never share the screen */
+    /* headlines: a strict sequence — a beat leaves completely before the next one starts, so two headlines never
+       share the screen. Where they stand is the scroll's (the autoplay's clock for the opening one); how they come
+       and go is the clock's: past the middle of its way in, the whole title rises 8 px into view in ~200 ms, and
+       leaves the same way past the middle of its way out (27.11, the review: a line mask scrubbed by the scroll
+       left slivers of letters on screen wherever the reader stopped) */
+    let beatsMoving = false;
+    const busy = beats.some((o) => o.v > 0.15 && o.want === 0);
     for (const bt of beats) {
       /* the autoplay beat starts before the scroll does (a < 0): its windows
          are measured from the top of the page, or its exit began above it and
@@ -1207,18 +1217,19 @@ export async function mountFilm(root, primary = true) {
       /* the opening headline waits for the pen: it rises as the mark is finished */
       const inP = bt.a <= 0 ? (AUTO ? smooth(0.66, 1.0, autoP) : introP) : smooth(bt.a, bt.a + len * 0.28, p);
       const outP = smooth(bt.b - len * 0.22, bt.b, p);
-      const on = inP > 0 && outP < 1;
+      bt.want = inP >= 0.5 && outP < 0.5 ? 1 : 0;
+      const goal = bt.want && busy && bt.v < 0.15 ? 0 : bt.want;
+      const k = 1 - Math.exp(-Math.min(0.1, rawDt) / 0.07);
+      bt.v += (goal - bt.v) * k;
+      if (Math.abs(goal - bt.v) < 0.004) bt.v = goal; else beatsMoving = true;
+      const on = bt.v > 0.001;
       bt.el.classList.toggle("is-on", on);
       if (!on) continue;
-      bt.lines.forEach((ln, k) => {
-        const li = easeOut(Math.min(1, Math.max(0, inP * 1.25 - k * 0.18)));
-        const lo = easeOut(Math.min(1, Math.max(0, outP * 1.25 - k * 0.12)));
-        ln.style.transform = `translate3d(0, ${(1 - li) * 105 - lo * 105}%, 0)`;
-      });
+      const e = easeOut(bt.v);
+      bt.lines.forEach((ln) => { ln.style.transform = `translate3d(0, ${((1 - e) * 8).toFixed(2)}px, 0)`; ln.style.opacity = e.toFixed(3); });
       /* label and lead leave WITH the headline, not after it — a lead left on
          screen once its title has gone reads as an orphaned caption */
-      const r = inP * (1 - smooth(0, 0.7, outP));
-      bt.rest.forEach((el) => { el.style.opacity = r.toFixed(3); el.style.transform = `translate3d(0, ${(1 - r) * 12}px, 0)`; });
+      bt.rest.forEach((el) => { el.style.opacity = e.toFixed(3); el.style.transform = `translate3d(0, ${((1 - e) * 10).toFixed(2)}px, 0)`; });
     }
 
     if (hud && (fpsN++, now - fpsT > 500)) {
@@ -1231,7 +1242,7 @@ export async function mountFilm(root, primary = true) {
     /* Keep running only while something is still changing on screen: the
        playhead easing, a decode in flight, the sharp layer fading in (which
        also covers "the pair has not downloaded yet"), the intro. */
-    if (visible && (Math.abs(target - shown) > 0.001 || (!onAuto && now - restT < 240 && Math.abs(rawTarget - Math.round(rawTarget)) > 0.001) || store.pending.size || making.size || introP < 1 || autoP < 1 || (hiTarget && hi < 1) || wait || hud)) {
+    if (visible && (Math.abs(target - shown) > 0.001 || (!onAuto && now - restT < 240 && Math.abs(rawTarget - Math.round(rawTarget)) > 0.001) || store.pending.size || making.size || introP < 1 || autoP < 1 || beatsMoving || (hiTarget && hi < 1) || wait || hud)) {
       requestAnimationFrame(frame);
     } else {
       running = false;

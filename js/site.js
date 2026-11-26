@@ -3,12 +3,10 @@
    --------------------------------------------------------------------------
    · the viewfinder's timecode runs with the film (25 frames a second of it)
    · the story's strip of film slides sideways as its section goes by
-   · the figures count up once, when they come on screen
    · the commercials: filter by sector, play one in the player (keyboard:
      space, ←/→ to seek, ↑/↓ for the next/previous film, Esc to close)
    · a page's opening still drifts slower than the page, its words fade
    · the services: each scene's clip plays while it is on screen
-   · the brands roll like end credits as their section scrolls
    · the slate: filled in, it claps and opens WhatsApp or the mail app with
      a message written from it
    ========================================================================== */
@@ -26,7 +24,6 @@
   var FRAMES = 870, FPS = 25;                 /* the film's length (film/film.json, its chapters less the dissolve) */
   var reelBox = document.querySelector("[data-reel]"), strip = reelBox && reelBox.querySelector(".reel__strip");
   var story = document.querySelector(".story");
-  var credits = document.querySelector(".credits"), roll = document.querySelector("[data-roll]"), list = roll && roll.querySelector(".credits__list");
   var phero = document.querySelector(".phero"), pPic = phero && phero.querySelector(".phero__pic img"), pIn = phero && phero.querySelector(".phero__in");
   var lastTc = "";
   function tick() {
@@ -52,13 +49,6 @@
       var p = clamp((vh - sr.top) / (sr.height + vh * 0.2), 0, 1);
       strip.style.setProperty("--x", (Math.max(0, span) * p).toFixed(1));
     }
-    if (credits && list) {
-      var cr = credits.getBoundingClientRect(), clen = cr.height - vh;
-      if (cr.bottom > 0 && cr.top < vh) {
-        var q = clamp(-cr.top / Math.max(1, clen), 0, 1);
-        list.style.setProperty("--y", ((list.scrollHeight - roll.clientHeight) * q).toFixed(1));
-      }
-    }
   }
   var queued = false;
   function onScroll() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; tick(); }); } }
@@ -66,23 +56,8 @@
   addEventListener("resize", onScroll);
   tick();
 
-  /* ---- figures ---------------------------------------------------------------------- */
-  var figs = [].slice.call(document.querySelectorAll("[data-count]"));
-  if (figs.length && "IntersectionObserver" in window && !reduced) {
-    var fio = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        fio.unobserve(e.target);
-        var el = e.target, to = +el.dataset.count, from = to > 1000 ? to - 40 : 0, plus = el.hasAttribute("data-plus") ? "+" : "", t0 = performance.now();
-        (function step(now) {
-          var u = clamp((now - t0) / 1500, 0, 1), k = 1 - Math.pow(1 - u, 3);
-          el.textContent = Math.round(from + (to - from) * k) + (u === 1 ? plus : "");
-          if (u < 1) requestAnimationFrame(step);
-        })(t0);
-      });
-    }, { threshold: 0.6 });
-    figs.forEach(function (f) { fio.observe(f); });
-  }
+  /* ---- figures: shown as they are (v2, 26.11 — counting up showed a wrong founding year for a moment, 1971 on
+     the way to 1994, and read as a plug-in; a date is a seal, not a score) ---- */
 
   /* ---- the commercials: filter ------------------------------------------------------------ */
   var chips = [].slice.call(document.querySelectorAll("[data-filter] .chip"));
@@ -256,7 +231,7 @@
             v.setAttribute("aria-hidden", "true");
             v.addEventListener("playing", function () { if (live && live.v === v) { v.classList.add("is-on"); m.classList.add("is-live"); } });
             v.src = b.dataset.video + "#t=3";
-            m.insertBefore(v, m.querySelector(".wk__vf"));
+            m.appendChild(v);
           }
           live = { v: v, m: m };
           var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
@@ -324,17 +299,17 @@
       if (!g("marka") && !g("ad")) { note.textContent = T("Lütfen markanızı ya da adınızı yazın."); slate.querySelector('[name="marka"]').focus(); return; }
       if (!g("iletisim")) { note.textContent = T("Size nasıl ulaşacağımızı yazın: telefon ya da e-posta."); slate.querySelector('[name="iletisim"]').focus(); return; }
       var lines = [T("Merhaba Dolphin Ajans,"), ""];
-      if (g("marka")) lines.push(T("Yapım · Markanız") + ": " + g("marka"));
-      if (g("konu")) lines.push(T("Sahne · Ne anlatalım?") + ": " + g("konu"));
-      if (mecra.length) lines.push(T("Mecra") + ": " + mecra.join(", "));
-      if (g("tarih")) lines.push(T("Tarih · Ne zaman?") + ": " + g("tarih"));
-      if (g("ad")) lines.push(T("Yönetmen · Adınız") + ": " + g("ad"));
-      lines.push(T("Kamera · Size nasıl ulaşalım?") + ": " + g("iletisim"));
+      if (g("marka")) lines.push(T("Markanız") + ": " + g("marka"));
+      if (g("konu")) lines.push(T("Projeniz") + ": " + g("konu"));
+      if (mecra.length) lines.push(T("Hangi konuda destek arıyorsunuz?") + ": " + mecra.join(", "));
+      if (g("tarih")) lines.push(T("Ne zaman?") + ": " + g("tarih"));
+      if (g("ad")) lines.push(T("Adınız") + ": " + g("ad"));
+      lines.push(T("Telefon veya e-posta") + ": " + g("iletisim"));
       var text = lines.join("\n");
       var url = via === "mail"
         ? "mailto:murat@dolphinajans.com?subject=" + encodeURIComponent(T("Yeni proje") + (g("marka") ? " — " + g("marka") : "")) + "&body=" + encodeURIComponent(text)
         : "https://wa.me/905326224177?text=" + encodeURIComponent(text);
-      note.textContent = T("Motor! Mesajınız hazır.");
+      note.textContent = T("Mesajınız hazır.");
       slate.classList.add("is-clap");
       setTimeout(function () { if (via === "mail") location.href = url; else window.open(url, "_blank", "noopener"); }, reduced ? 0 : 420);
       setTimeout(function () { slate.classList.remove("is-clap"); }, 1400);

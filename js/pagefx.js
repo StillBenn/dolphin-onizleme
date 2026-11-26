@@ -1,9 +1,8 @@
 /* ==========================================================================
    From page to page
    --------------------------------------------------------------------------
-   A link to another of the site's pages does not cut: the page fades into
-   the studio's black with the name in its middle, and the next page opens
-   out of the same black (html.fx-in, set before its first paint by the
+   A link to another of the site's pages does not cut: the page dips into
+   the studio's black for a breath, and the next page opens out of it (html.fx-in, set before its first paint by the
    inline script tools/build.py writes into every page's head; the fade
    itself is CSS, so a page never stays covered if this file fails).
    A link the pointer rests on is fetched ahead, so the black is short.
@@ -14,7 +13,7 @@
   "use strict";
   var html = document.documentElement;
   var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var LEAVE_MS = 420;
+  var LEAVE_MS = 160;
   var fetched = {}, going = 0;
 
   function internal(a) {

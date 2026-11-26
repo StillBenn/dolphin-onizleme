@@ -36,7 +36,7 @@
     if (done && shown >= 1) {
       html.classList.remove("is-loading");
       dispatchEvent(new Event("intro:done"));
-      setTimeout(function () { html.classList.add("is-written"); }, 1800);
+      setTimeout(function () { html.classList.add("is-written"); }, 5000);   /* the hint once the opening has played (film.json autoplayMs 4800) */
       return;
     }
     requestAnimationFrame(tick);
@@ -73,7 +73,7 @@
 
   var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var groups = [].slice.call(document.querySelectorAll(".sec-head > div, .sec-head > .sec-lead, .story__head, .figs, .chips, .air__text, .air__board, .contact__text, .slate, .foot__top, .foot__cols, " +
-    ".intro__text, .work__more, .about__text, .quote-card, .ways__list, .sx__text, .sx__list, .flow__head, .steps, .srv__text, .cta"));
+    ".intro__text, .work__more, .about__text, .quote-card, .ways__list, .sx__text, .sx__list, .srv__text, .cta"));
   if (!reduced && "IntersectionObserver" in window && groups.length) {
     html.classList.add("rv");
     groups.forEach(function (g) {
