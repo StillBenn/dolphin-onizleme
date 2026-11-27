@@ -497,9 +497,6 @@ html[dir="rtl"] .reel-btn__play { transform: scaleX(-1); }
 .film__beat--end .btn--line:hover { background: var(--ink); border-color: var(--paper); }
 
 /* the studio's signature */
-.foot__sign { color: var(--muted); transition: color 300ms; }
-.foot__sign b { font-weight: 500; color: var(--paper-2); letter-spacing: 0.08em; }
-.foot__sign:hover, .foot__sign:hover b { color: var(--amber-2); }
 
 /* ==========================================================================
    Soft corners (18.10, Bünyamin: "köşeli şeyler olmasın, köşeler yumuşak
